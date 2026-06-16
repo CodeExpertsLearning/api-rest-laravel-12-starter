@@ -24,8 +24,9 @@ class PostRequest extends FormRequest
     {
         return [
             'title' => 'required|min:10',
-            'body' => 'required|min:200',
-            'slug' => ['required', Rule::unique('posts', 'slug')->ignore($this->post, 'id')]
+            'body' => 'required',
+            'slug' => ['required', Rule::unique('posts', 'slug')->ignore($this->post, 'id')],
+            'cover' => 'nullable|image'
         ];
     }
 }

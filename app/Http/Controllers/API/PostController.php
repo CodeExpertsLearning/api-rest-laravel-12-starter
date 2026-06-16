@@ -4,8 +4,11 @@ namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\API\PostRequest;
+use App\Http\Resources\PostCollection;
+use App\Http\Resources\PostResource;
 use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class PostController extends Controller
 {
@@ -17,7 +20,7 @@ class PostController extends Controller
     {
         $posts = $this->model->get();
 
-        return response()->json($posts, 200);
+        return PostResource::collection($posts);
     }
 
     /**
@@ -26,6 +29,10 @@ class PostController extends Controller
     public function store(PostRequest $request)
     {
         $data = $request->validated();
+
+        if($data['cover']) {
+            $data['cover'] = $data['cover']->store('covers', 'public');
+        }
 
         $post = $this->model->create($data);
 
@@ -40,9 +47,9 @@ class PostController extends Controller
      */
     public function show(string $id)
     {
-        $post = $this->model->findOrFail($id);
+        $post = $this->model->findOrFail($id)->makeVisible(['slug', 'is_featured']);
 
-        return response()->json($post, 200);
+        return new PostResource($post);
     }
 
     /**
@@ -51,8 +58,16 @@ class PostController extends Controller
     public function update(PostRequest $request, string $id)
     {
         $data = $request->validated();
-
         $post = $this->model->findOrFail($id);
+
+        if($data['cover']) {
+            $disk = Storage::disk('public');
+
+            if($post->cover && $disk->exists($post->cover)) $disk->delete($post->cover);
+
+            $data['cover'] = $data['cover']->store('covers', 'public');
+        }
+
         $post->update($data);
 
         return response()->json($post, 201);
@@ -64,6 +79,10 @@ class PostController extends Controller
     public function destroy(string $id)
     {
         $post = $this->model->findOrFail($id);
+
+        $disk = Storage::disk('public');
+        if($post->cover && $disk->exists($post->cover)) $disk->delete($post->cover);
+
         $post->delete();
 
         return response()->json([], 204);
